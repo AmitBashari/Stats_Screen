@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Stats Screen — V3</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Fira+Sans:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg-deep: #1a1209;
+    --bg-panel: #231a0e;
+    --bg-card: #2c1f12;
+    --border-gold: #8b6914;
+    --gold-text: #e8c85a;
+    --gold-dim: #7a6528;
+    --text-primary: #f0e6d2;
+    --text-secondary: #a89878;
+    --text-dim: #5c4f3a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    font-family: 'Fira Sans', sans-serif;
+    max-width: 420px;
+    margin: 0 auto;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .scroll-area { padding: 12px 12px 100px; }
+
+  /* ─── SECTION DIVIDER ─── */
+  .section-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 4px 6px;
+  }
+
+  .section-divider:first-child { padding-top: 2px; }
+
+  .section-divider-line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border-gold) 40%, var(--border-gold) 60%, transparent);
+    opacity: 0.35;
+  }
+
+  .section-divider-label {
+    font-family: 'Cinzel', serif;
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--gold-dim);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  /* ─── STAT GROUP ─── */
+  .stat-group {
+    margin-bottom: 2px;
+  }
+
+  .stat-group-header {
+    display: flex;
+    align-items: center;
+    padding: 8px 12px;
+    cursor: pointer;
+  }
+
+  .stat-group-name {
+    font-family: 'Cinzel', serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    letter-spacing: 1px;
+    flex: 1;
+  }
+
+  .stat-group-chevron {
+    font-size: 9px;
+    color: var(--gold-dim);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .stat-group.open .stat-group-chevron { transform: rotate(180deg); }
+
+  .stat-group-body {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .stat-group.open .stat-group-body { max-height: 2000px; }
+
+  /* ─── STAT ROW ─── */
+  .stat-row {
+    display: flex;
+    align-items: center;
+    padding: 9px 12px 9px 16px;
+    margin: 1px 0;
+    background: var(--bg-panel);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .stat-row:active { background: var(--bg-card); }
+  .stat-row.zero { opacity: 0.35; }
+
+  .stat-row.expanded {
+    background: var(--bg-card);
+    border-radius: 4px 4px 0 0;
+  }
+
+  .stat-name {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    flex: 1;
+  }
+
+  .stat-value {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stat-row .expand-indicator {
+    font-size: 8px;
+    color: var(--gold-dim);
+    margin-left: 8px;
+    transition: transform 0.2s;
+  }
+
+  .stat-row.expanded .expand-indicator { transform: rotate(180deg); }
+
+  /* ─── STAT DETAIL ─── */
+  .stat-detail {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .stat-row.expanded + .stat-detail { max-height: 400px; }
+
+  .stat-detail-inner {
+    padding: 8px 16px 12px;
+    background: rgba(0,0,0,0.25);
+    border-radius: 0 0 4px 4px;
+    margin: 0 0 2px;
+  }
+
+  .breakdown-row {
+    display: flex;
+    align-items: center;
+    padding: 3px 0;
+  }
+
+  .breakdown-dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    margin-right: 8px;
+    flex-shrink: 0;
+    background: var(--text-secondary);
+  }
+
+  .breakdown-label {
+    font-size: 11px;
+    color: var(--text-dim);
+    flex: 1;
+  }
+
+  .breakdown-value {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .breakdown-value.has-value { color: var(--text-primary); }
+
+  .stat-desc {
+    font-size: 10px;
+    color: var(--text-dim);
+    font-style: italic;
+    padding: 6px 0 2px;
+    border-top: 1px solid rgba(255,255,255,0.04);
+    margin-top: 6px;
+  }
+
+  /* ─── ENTRANCE ANIMATIONS ─── */
+  @keyframes statSlideIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes statSlideInZero {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 0.35; transform: translateY(0); }
+  }
+
+  @keyframes dividerReveal {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes lineGrow {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+
+  /* Dividers animate with line-draw effect */
+  .section-divider {
+    opacity: 0;
+    animation: dividerReveal 0.3s ease both;
+  }
+
+  .section-divider-line {
+    transform-origin: center;
+    animation: lineGrow 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+  }
+
+  /* Stat rows and group headers cascade in */
+  .stat-row,
+  .stat-group-header {
+    opacity: 0;
+    animation: statSlideIn 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+  }
+
+  .stat-row.zero {
+    animation-name: statSlideInZero;
+  }
+
+  /* Delays applied via JS */
+
+  ::-webkit-scrollbar { width: 3px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-gold); border-radius: 3px; }
+
+  .bottom-safe { height: 80px; }
+</style>
+</head>
+<body>
+
+<div class="scroll-area" id="scroll-area"></div>
+
+<script>
+const STATS = {
+  main: {
+    label: "Main Stats",
+    groups: [
+      { stats: [
+        { name: "HP", value: 276957, format: "number", desc: "Max HP; how much damage you can take",
+          breakdown: { base: 2230, items: 274727, skills: 0, pets: 0, talents: 0 } },
+        { name: "ATK", value: 44705, format: "number", desc: "Increases your basic attack damage",
+          breakdown: { base: 100, items: 41486, skills: 0, pets: 0, talents: 0 } },
+        { name: "DEF", value: 604, format: "number", desc: "Reduces incoming damage",
+          breakdown: { base: 20, items: 584, skills: 0, pets: 0, talents: 0 } },
+        { name: "ATK SPD", value: 1.62, format: "decimal", desc: "Attacks per second",
+          breakdown: { base: 1.00, items: 0.62, skills: 0, pets: 0, talents: 0 } }
+      ]}
+    ]
+  },
+  secondary: {
+    label: "Secondary Stats",
+    groups: [
+      { name: "Offense", stats: [
+        { name: "Crit Rate", value: 1.30, format: "pct", desc: "Chance to deal a critical hit",
+          breakdown: { base: 0, items: 1.30, skills: 0, pets: 0, talents: 0 } },
+        { name: "Crit DMG", value: 151.58, format: "pct", desc: "Damage multiplier on critical hits",
+          breakdown: { base: 150, items: 1.58, skills: 0, pets: 0, talents: 0 } },
+        { name: "Counter ATK", value: 0, format: "pct", desc: "Chance to counter after being hit",
+          breakdown: { base: 0, items: 0, skills: 0, pets: 0, talents: 0 } },
+        { name: "Ignore DEF", value: 0, format: "pct", desc: "Percentage of enemy DEF ignored",
+          breakdown: { base: 0, items: 0, skills: 0, pets: 0, talents: 0 } }
+      ]},
+      { name: "Defense", stats: [
+        { name: "DMG Red.", value: 0, format: "pct", desc: "Flat damage reduction percentage",
+          breakdown: { base: 0, items: 0, skills: 0, pets: 0, talents: 0 } },
+        { name: "Evasion", value: 3.18, format: "pct", desc: "Chance to dodge incoming attacks",
+          breakdown: { base: 0, items: 3.18, skills: 0, pets: 0, talents: 0 } },
+        { name: "Regen", value: 0, format: "pct", desc: "HP regenerated per tick",
+          breakdown: { base: 0, items: 0, skills: 0, pets: 0, talents: 0 } }
+      ]},
+      { name: "Status Effects", stats: [
+        { name: "Stun", value: 0.63, format: "pct", desc: "Chance to stun on hit",
+          breakdown: { base: 0, items: 0.63, skills: 0, pets: 0, talents: 0 } },
+        { name: "Burn", value: 6.00, format: "pct", desc: "Chance to apply burn on hit",
+          breakdown: { base: 0, items: 6.00, skills: 0, pets: 0, talents: 0 } },
+        { name: "Freeze", value: 0, format: "pct", desc: "Chance to freeze on hit",
+          breakdown: { base: 0, items: 0, skills: 0, pets: 0, talents: 0 } },
+        { name: "Poison", value: 0, format: "pct", desc: "Chance to poison on hit",
+          breakdown: { base: 0, items: 0, skills: 0, pets: 0, talents: 0 } }
+      ]},
+      { name: "Pets", stats: [
+        { name: "Pet Crit Rate", value: 1.11, format: "pct", desc: "Pet's chance to critical hit",
+          breakdown: { base: 0, items: 0, skills: 0, pets: 1.11, talents: 0 } },
+        { name: "Pet Crit DMG", value: 151.19, format: "pct", desc: "Pet's critical hit multiplier",
+          breakdown: { base: 150, items: 0, skills: 0, pets: 1.19, talents: 0 } }
+      ]},
+      { name: "Skills", stats: [
+        { name: "Skill CD Red.", value: 0, format: "pct", desc: "Reduces skill cooldown time",
+          breakdown: { base: 0, items: 0, skills: 0, pets: 0, talents: 0 } },
+        { name: "Skill DMG", value: 0, format: "pct", desc: "Bonus damage for skills",
+          breakdown: { base: 0, items: 0, skills: 0, pets: 0, talents: 0 } },
+        { name: "Skill Crit Rate", value: 2.02, format: "pct", desc: "Critical hit chance for skills",
+          breakdown: { base: 0, items: 2.02, skills: 0, pets: 0, talents: 0 } },
+        { name: "Skill Crit DMG", value: 175.55, format: "pct", desc: "Critical damage multiplier for skills",
+          breakdown: { base: 150, items: 25.55, skills: 0, pets: 0, talents: 0 } }
+      ]}
+    ]
+  }
+};
+
+function fmtVal(v, f) {
+  if (f === "number") return v.toLocaleString();
+  if (f === "decimal") return v.toFixed(2);
+  if (f === "pct") return v.toFixed(2) + "%";
+  return v;
+}
+
+function renderBreakdown(bd, format) {
+  const sources = [
+    { key: 'base', label: 'Base' },
+    { key: 'items', label: 'Items' },
+    { key: 'skills', label: 'Skills' },
+    { key: 'pets', label: 'Pets' },
+    { key: 'talents', label: 'Talents' }
+  ];
+  return sources.map(s => {
+    const v = bd[s.key];
+    const hasVal = v > 0;
+    return `
+      <div class="breakdown-row">
+        <div class="breakdown-dot"></div>
+        <div class="breakdown-label">${s.label}</div>
+        <div class="breakdown-value ${hasVal ? 'has-value' : ''}">${fmtVal(v, format)}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderStat(stat, id) {
+  const isZero = stat.value === 0;
+  return `
+    <div class="stat-row ${isZero ? 'zero' : ''}" id="row-${id}" onclick="toggleStat('${id}')">
+      <div class="stat-name">${stat.name}</div>
+      <div class="stat-value">${fmtVal(stat.value, stat.format)}</div>
+      <div class="expand-indicator">▼</div>
+    </div>
+    <div class="stat-detail" id="detail-${id}">
+      <div class="stat-detail-inner">
+        ${renderBreakdown(stat.breakdown, stat.format)}
+        <div class="stat-desc">${stat.desc}</div>
+      </div>
+    </div>
+  `;
+}
+
+function render() {
+  const area = document.getElementById('scroll-area');
+  let html = '';
+  let sid = 0;
+
+  for (const [sectionKey, section] of Object.entries(STATS)) {
+    // Section divider
+    html += `
+      <div class="section-divider">
+        <div class="section-divider-line"></div>
+        <div class="section-divider-label">${section.label}</div>
+        <div class="section-divider-line"></div>
+      </div>
+    `;
+
+    for (const group of section.groups) {
+      if (group.name) {
+        // Named group with toggle
+        const gid = 'g' + sid++;
+        html += `<div class="stat-group open" id="${gid}">
+          <div class="stat-group-header" onclick="document.getElementById('${gid}').classList.toggle('open')">
+            <div class="stat-group-name">${group.name}</div>
+            <div class="stat-group-chevron">▼</div>
+          </div>
+          <div class="stat-group-body">
+            ${group.stats.map((s, i) => renderStat(s, gid + '-' + i)).join('')}
+          </div>
+        </div>`;
+      } else {
+        // Main stats — no group header, just stats
+        html += group.stats.map((s, i) => renderStat(s, 'main-' + i)).join('');
+      }
+    }
+  }
+
+  html += '<div class="bottom-safe"></div>';
+  area.innerHTML = html;
+
+  // Apply staggered entrance delays
+  const STAGGER = 0.04; // 40ms between each element
+  let delay = 0;
+
+  // Dividers get their own timing
+  area.querySelectorAll('.section-divider').forEach(el => {
+    el.style.animationDelay = delay + 's';
+    el.querySelectorAll('.section-divider-line').forEach(line => {
+      line.style.animationDelay = (delay + 0.1) + 's';
+    });
+    delay += STAGGER * 2;
+  });
+
+  // Stat rows and group headers cascade
+  delay = 0.08;
+  area.querySelectorAll('.stat-row, .stat-group-header').forEach(el => {
+    el.style.animationDelay = delay + 's';
+    delay += STAGGER;
+  });
+}
+
+function toggleStat(id) {
+  document.getElementById('row-' + id).classList.toggle('expanded');
+}
+
+render();
+</script>
+
+</body>
+</html>
